@@ -1,3 +1,4 @@
+// src/pages/Cart.tsx
 import { useDispatch, useSelector } from "react-redux";
 import {
   selectCartItems,

@@ -10,12 +10,13 @@ function encodePlus(src: string) {
     u.pathname = u.pathname.replace(/\+/g, "%2B");
     return u.toString();
   } catch {
-    return src.replace(/\+/g, "%2B");
+    return (src || "").replace(/\+/g, "%2B");
   }
 }
 
 function toThumb(src: string) {
   const clean = encodePlus(src);
+  // default thumb rule for most images
   return clean.replace(/_.jpg$/i, "_t.png");
 }
 
@@ -24,10 +25,33 @@ function toProxy(url: string) {
   return `https://images.weserv.nl/?url=${encodeURIComponent(withoutProto)}`;
 }
 
+// ---- Special-case just this one product/image ----
+const RAIN_JACKET_TITLE = "Rain Jacket Women Windbreaker Striped Climbing Raincoats";
+const RAIN_JACKET_ORIG_SUFFIX = "/img/71HblAHs5xL._AC_UY879_-2.jpg";
+const RAIN_JACKET_THUMB = "https://fakestoreapi.com/img/71HblAHs5xL._AC_UY879_-2t.png";
+
+function specialCaseThumb(title: string, originalUrl: string): string | null {
+  if (
+    title.trim() === RAIN_JACKET_TITLE ||
+    originalUrl.endsWith(RAIN_JACKET_ORIG_SUFFIX) ||
+    originalUrl.includes("71HblAHs5xL._AC_UY879_-2.jpg")
+  ) {
+    return RAIN_JACKET_THUMB;
+  }
+  return null;
+}
+// --------------------------------------------------
+
 export default function ProductCard({ product, onAdd }: Props) {
   const original = useMemo(() => encodePlus(product.image || ""), [product.image]);
-  const thumb = useMemo(() => (original ? toThumb(original) : ""), [original]);
 
+  const thumb = useMemo(() => {
+    const special = specialCaseThumb(product.title, original);
+    if (special) return special;
+    return original ? toThumb(original) : "";
+  }, [product.title, original]);
+
+  // 0 = original, 1 = (thumb or special), 2 = proxy(original)
   const [stage, setStage] = useState<0 | 1 | 2>(0);
   const tried = useRef<Set<number>>(new Set());
 
@@ -42,8 +66,6 @@ export default function ProductCard({ product, onAdd }: Props) {
     stage === 2 ? toProxy(original) :
     original;
 
-  console.log(src);
-
   return (
     <article className="card">
       <img
@@ -52,7 +74,8 @@ export default function ProductCard({ product, onAdd }: Props) {
         className="card-img"
         loading="lazy"
         decoding="async"
-        referrerPolicy="no-referrer" 
+        referrerPolicy="no-referrer"
+        crossOrigin="anonymous"
         onError={() => {
           const next = stage === 0 ? 1 : stage === 1 ? 2 : 2;
           if (!tried.current.has(next)) {
